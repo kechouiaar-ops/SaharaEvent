@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Shield, Users, Calendar, Settings, LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { AdminDashboard } from './admin/AdminDashboard';
 import { UserManagement } from './admin/UserManagement';
 import { EventModeration } from './admin/EventModeration';
 import { SystemSettings } from './admin/SystemSettings';
 
-interface AdminInterfaceProps {
-  onLogout: () => void;
-}
+import logoImage from '../assets/logo.png';
 
-export function AdminInterface({ onLogout }: AdminInterfaceProps) {
+export function AdminInterface() {
+  const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState<'dashboard' | 'users' | 'events' | 'settings'>('dashboard');
 
   return (
@@ -17,9 +17,14 @@ export function AdminInterface({ onLogout }: AdminInterfaceProps) {
       {/* Header with Navigation */}
       <header className="bg-[#7D3C98] text-white shadow-md sticky top-0 z-10">
         <div className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Shield className="w-6 h-6" />
-            <h1>Admin - Sahara Event</h1>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="bg-white rounded-full p-1 flex items-center justify-center h-8 w-8">
+              <img src={logoImage} alt="Sahara Event Logo" className="w-full h-full object-contain" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Shield className="w-6 h-6" />
+              <h1 className="text-xl font-bold">Admin - Sahara Event</h1>
+            </div>
           </div>
           <nav className="flex items-center justify-between gap-2">
             <button
@@ -67,7 +72,7 @@ export function AdminInterface({ onLogout }: AdminInterfaceProps) {
               <span className="text-xs">Paramètres</span>
             </button>
             <button
-              onClick={onLogout}
+              onClick={() => navigate('/login')}
               className="flex flex-col items-center py-2 px-2 rounded-lg hover:bg-[#EC7063] transition-colors flex-1"
             >
               <LogOut className="w-5 h-5 mb-1" />

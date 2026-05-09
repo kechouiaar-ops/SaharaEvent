@@ -1,0 +1,27 @@
+{
+  "home": {
+    "title": "Welcome to Sahara Event",
+    "subtitle": "Discover the best events in Laâyoune - Sakia El Hamra",
+    "events": "Upcoming Events",
+    "explore": "Explore unforgettable experiences in the Sahara",
+    "viewAll": "View all",
+    "searchPlaceholder": "Search an event, artist...",
+    "filters": "Filters",
+    "search": "Search",
+    "category": "Category",
+    "allCategories": "All categories",
+    "location": "Location",
+    "allLocations": "All locations",
+    "price": "Price",
+    "allPrices": "All prices",
+    "from": "From",
+    "tickets": "Tickets"
+  },
+  "nav": {
+    "home": "Home",
+    "tickets": "My Tickets",
+    "profile": "Profile",
+    "logout": "Logout",
+    "login": "Login"
+  }
+}

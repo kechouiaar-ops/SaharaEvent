@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { CheckCircle, XCircle, Star, Trash2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { CheckCircle, XCircle, Star, Trash2, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
+import api from '../../api/axios';
+import { toast } from 'sonner';
 
 interface Event {
   id: string;
@@ -13,64 +15,49 @@ interface Event {
   category: string;
 }
 
-const mockEvents: Event[] = [
-  {
-    id: '1',
-    title: 'Festival des Dattes',
-    organizer: 'Office du Tourisme',
-    date: '15 Déc 2025',
-    status: 'approved',
-    category: 'Festival'
-  },
-  {
-    id: '2',
-    title: 'Concert de Jazz',
-    organizer: 'Mohamed El Fassi',
-    date: '20 Déc 2025',
-    status: 'pending',
-    category: 'Concert'
-  },
-  {
-    id: '3',
-    title: 'Exposition d\'Art',
-    organizer: 'Fatima Bennani',
-    date: '25 Déc 2025',
-    status: 'approved',
-    category: 'Exposition'
-  },
-  {
-    id: '4',
-    title: 'Événement Suspect',
-    organizer: 'Compte Signalé',
-    date: '30 Déc 2025',
-    status: 'suspended',
-    category: 'Autre'
-  }
-];
-
 export function EventModeration() {
-  const [events, setEvents] = useState<Event[]>(mockEvents);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const handleApprove = (eventId: string) => {
-    setEvents(events.map(e => 
-      e.id === eventId ? { ...e, status: 'approved' as const } : e
-    ));
+  useEffect(() => {
+    fetchEvents();
+  }, []);
+
+  const fetchEvents = async () => {
+    try {
+      const response = await api.get('/admin/events');
+      setEvents(response.data.data);
+    } catch (error) {
+      toast.error("Erreur lors du chargement des événements");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSuspend = (eventId: string) => {
-    setEvents(events.map(e => 
-      e.id === eventId ? { ...e, status: 'suspended' as const } : e
-    ));
+  const updateEventStatus = async (eventId: string, newStatus: string) => {
+    try {
+      await api.put(`/admin/events/${eventId}/status`, { status: newStatus });
+      setEvents(events.map(e => 
+        e.id === eventId ? { ...e, status: newStatus as any } : e
+      ));
+      toast.success("Statut de l'événement mis à jour");
+    } catch (error) {
+      toast.error("Erreur lors de la mise à jour du statut");
+    }
   };
 
-  const handleFeature = (eventId: string) => {
-    setEvents(events.map(e => 
-      e.id === eventId ? { ...e, status: 'featured' as const } : e
-    ));
-  };
+  const handleApprove = (eventId: string) => updateEventStatus(eventId, 'approved');
+  const handleSuspend = (eventId: string) => updateEventStatus(eventId, 'suspended');
+  const handleFeature = (eventId: string) => updateEventStatus(eventId, 'featured');
 
-  const handleDelete = (eventId: string) => {
-    setEvents(events.filter(e => e.id !== eventId));
+  const handleDelete = async (eventId: string) => {
+    try {
+      await api.delete(`/events/${eventId}`);
+      setEvents(events.filter(e => e.id !== eventId));
+      toast.success("Événement supprimé");
+    } catch (error) {
+      toast.error("Erreur lors de la suppression de l'événement");
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -87,6 +74,14 @@ export function EventModeration() {
         return null;
     }
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="w-8 h-8 animate-spin text-[#7D3C98]" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 space-y-4">

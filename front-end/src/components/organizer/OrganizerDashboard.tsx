@@ -1,62 +1,81 @@
-import React from 'react';
-import { TrendingUp, Users, DollarSign, Calendar, Edit, BarChart3, MoreVertical } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { TrendingUp, Users, DollarSign, Calendar, Edit, BarChart3, MoreVertical, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
+import api from '../../api/axios';
+import { toast } from 'sonner';
 
 interface OrganizerDashboardProps {
   onCreateEvent: () => void;
 }
 
-const mockEvents = [
-  {
-    id: '1',
-    title: 'Festival des Dattes',
-    date: '15 Déc 2025',
-    status: 'active',
-    sold: 342,
-    capacity: 500,
-    revenue: 51300
-  },
-  {
-    id: '2',
-    title: 'Concert de Musique Hassanie',
-    date: '20 Déc 2025',
-    status: 'active',
-    sold: 156,
-    capacity: 300,
-    revenue: 31200
-  },
-  {
-    id: '3',
-    title: 'Exposition d\'Art Saharien',
-    date: '25 Déc 2025',
-    status: 'draft',
-    sold: 0,
-    capacity: 200,
-    revenue: 0
-  }
-];
+interface OrganizerStats {
+  totalRevenue: number;
+  activeEvents: number;
+  ticketsSold: number;
+  pendingApprovals: number;
+}
+
+interface OrganizerEvent {
+  id: string;
+  title: string;
+  date: string;
+  status: string;
+  ticketsSold: number;
+  capacity: number;
+  revenue: number;
+}
 
 export function OrganizerDashboard({ onCreateEvent }: OrganizerDashboardProps) {
-  const stats = {
-    totalRevenue: 82500,
-    averageOccupancy: 68,
-    totalSales: 498
+  const [stats, setStats] = useState<OrganizerStats | null>(null);
+  const [events, setEvents] = useState<OrganizerEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      const [statsRes, eventsRes] = await Promise.all([
+        api.get('/organizer/stats'),
+        api.get('/organizer/events')
+      ]);
+      setStats(statsRes.data.data);
+      // Backend does not return capacity yet, defaulting to 100 for now to avoid division by zero
+      const formattedEvents = eventsRes.data.data.map((e: any) => ({
+        ...e,
+        capacity: e.capacity || 100, 
+        sold: e.ticketsSold || 0,
+      }));
+      setEvents(formattedEvents);
+    } catch (error) {
+      toast.error("Erreur lors du chargement du tableau de bord");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'active':
         return <Badge className="bg-[#58D683] hover:bg-[#58D683]">Actif</Badge>;
-      case 'draft':
-        return <Badge className="bg-[#5DADE2] hover:bg-[#5DADE2]">Brouillon</Badge>;
+        return <Badge className="bg-[#5DADE2] hover:bg-[#5DADE2]">En attente</Badge>;
       case 'suspended':
         return <Badge className="bg-[#EC7063] hover:bg-[#EC7063]">Suspendu</Badge>;
       default:
         return null;
     }
   };
+
+  if (loading || !stats) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="w-8 h-8 animate-spin text-[#7D3C98]" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 space-y-4">
@@ -93,8 +112,8 @@ export function OrganizerDashboard({ onCreateEvent }: OrganizerDashboardProps) {
               <div className="flex items-center justify-between mb-2">
                 <TrendingUp className="w-5 h-5 text-[#BB8FCE]" />
               </div>
-              <p className="text-2xl text-[#333333] mb-1">{stats.averageOccupancy}%</p>
-              <p className="text-sm text-[#666666]">Taux d'occupation</p>
+              <p className="text-2xl text-[#333333] mb-1">{stats.activeEvents}</p>
+              <p className="text-sm text-[#666666]">Événements actifs</p>
             </CardContent>
           </Card>
 
@@ -103,7 +122,7 @@ export function OrganizerDashboard({ onCreateEvent }: OrganizerDashboardProps) {
               <div className="flex items-center justify-between mb-2">
                 <Users className="w-5 h-5 text-[#BB8FCE]" />
               </div>
-              <p className="text-2xl text-[#333333] mb-1">{stats.totalSales}</p>
+              <p className="text-2xl text-[#333333] mb-1">{stats.ticketsSold}</p>
               <p className="text-sm text-[#666666]">Billets vendus</p>
             </CardContent>
           </Card>
@@ -113,7 +132,16 @@ export function OrganizerDashboard({ onCreateEvent }: OrganizerDashboardProps) {
       {/* Events List */}
       <div className="space-y-3">
         <h3 className="text-[#333333]">Mes Événements</h3>
-        {mockEvents.map((event) => (
+        {events.length === 0 ? (
+          <Card className="border-[#D8DCE3]">
+            <CardContent className="p-8 text-center">
+              <p className="text-[#666666] mb-4">Vous n'avez pas encore créé d'événement.</p>
+              <Button onClick={onCreateEvent} className="bg-[#7D3C98] hover:bg-[#BB8FCE] text-white">
+                Créer mon premier événement
+              </Button>
+            </CardContent>
+          </Card>
+        ) : events.map((event: any) => (
           <Card key={event.id} className="border-[#D8DCE3]">
             <CardContent className="p-4">
               <div className="flex items-start justify-between mb-3">

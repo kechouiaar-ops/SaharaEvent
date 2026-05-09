@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { QrCode, Download, Trash2, Calendar, MapPin, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { QrCode, Download, Trash2, Calendar, MapPin, AlertCircle, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -13,6 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../ui/alert-dialog';
+import api from '../../api/axios';
+import { toast } from 'sonner';
 
 interface Ticket {
   id: string;
@@ -26,47 +28,38 @@ interface Ticket {
   status: 'valid' | 'used' | 'cancelled';
 }
 
-const mockTickets: Ticket[] = [
-  {
-    id: 'TKT-001',
-    eventTitle: 'Festival des Dattes',
-    eventDate: '15 Déc 2025',
-    eventLocation: 'Laâyoune',
-    ticketType: 'VIP',
-    quantity: 2,
-    price: 600,
-    qrCode: 'QR-CODE-001',
-    status: 'valid'
-  },
-  {
-    id: 'TKT-002',
-    eventTitle: 'Concert de Musique Hassanie',
-    eventDate: '20 Déc 2025',
-    eventLocation: 'Sakia El Hamra',
-    ticketType: 'Normal',
-    quantity: 1,
-    price: 200,
-    qrCode: 'QR-CODE-002',
-    status: 'valid'
-  },
-  {
-    id: 'TKT-003',
-    eventTitle: 'Marathon du Désert',
-    eventDate: '10 Nov 2025',
-    eventLocation: 'Sahara',
-    ticketType: 'Normal',
-    quantity: 1,
-    price: 300,
-    qrCode: 'QR-CODE-003',
-    status: 'used'
-  }
-];
-
 export function MyTicketsPage() {
-  const [tickets, setTickets] = useState<Ticket[]>(mockTickets);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loading, setLoading] = useState(true);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<string | null>(null);
   const [viewQrCode, setViewQrCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchTickets = async () => {
+      try {
+        const response = await api.get('/tickets');
+        const formattedTickets: Ticket[] = response.data.data.map((booking: any) => ({
+          id: booking._id || booking.id,
+          eventTitle: booking.event?.title || 'Événement Inconnu',
+          eventDate: booking.event?.date_time ? new Date(booking.event.date_time).toLocaleDateString('fr-FR') : 'Date non définie',
+          eventLocation: booking.event?.location?.address || 'Lieu non défini',
+          ticketType: booking.quantity > 1 ? 'Groupe' : 'Standard',
+          quantity: booking.quantity,
+          price: booking.amount,
+          qrCode: booking.qr_code_path,
+          status: booking.payment_status === 'failed' ? 'cancelled' : booking.is_scanned ? 'used' : 'valid'
+        }));
+        setTickets(formattedTickets);
+      } catch (error) {
+        toast.error('Erreur lors du chargement des billets');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTickets();
+  }, []);
 
   const handleCancelTicket = () => {
     if (selectedTicket) {
@@ -95,7 +88,12 @@ export function MyTicketsPage() {
     <div className="p-4 space-y-4">
       <h2 className="text-[#333333]">Mes Billets</h2>
 
-      {tickets.length === 0 ? (
+      {loading ? (
+        <div className="min-h-[40vh] flex flex-col items-center justify-center">
+          <Loader2 className="w-10 h-10 text-[#7D3C98] animate-spin mb-4" />
+          <p className="text-[#666666]">Chargement de vos billets...</p>
+        </div>
+      ) : tickets.length === 0 ? (
         <Card className="border-[#D8DCE3]">
           <CardContent className="p-8 text-center">
             <QrCode className="w-16 h-16 mx-auto mb-4 text-[#BB8FCE]" />
@@ -209,8 +207,16 @@ export function MyTicketsPage() {
             <CardContent className="p-6">
               <h3 className="text-[#333333] mb-4 text-center">QR Code de Validation</h3>
               <div className="bg-white p-6 rounded-lg border-2 border-[#7D3C98] mb-4">
-                <div className="aspect-square bg-[#E8DAEF] rounded-lg flex items-center justify-center">
-                  <QrCode className="w-32 h-32 text-[#7D3C98]" />
+                <div className="aspect-square bg-gray-50 rounded-lg flex items-center justify-center overflow-hidden">
+                  {tickets.find(t => t.id === viewQrCode)?.qrCode ? (
+                    <img 
+                      src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:8000'}${tickets.find(t => t.id === viewQrCode)?.qrCode}`} 
+                      alt="QR Code" 
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <QrCode className="w-32 h-32 text-[#7D3C98]" />
+                  )}
                 </div>
               </div>
               <p className="text-center text-sm text-[#666666] mb-4">

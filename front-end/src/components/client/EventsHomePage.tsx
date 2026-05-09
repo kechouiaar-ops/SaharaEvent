@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
-import { Search, Filter, MapPin, Calendar, DollarSign } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Search, Filter, MapPin, Calendar, DollarSign, ArrowRight } from 'lucide-react';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
+import { Card, CardContent, CardFooter, CardHeader } from '../ui/card';
 import { Badge } from '../ui/badge';
+
+import api from '../../api/axios';
 
 interface Event {
   id: string;
@@ -15,172 +18,191 @@ interface Event {
   image: string;
 }
 
-const mockEvents: Event[] = [
-  {
-    id: '1',
-    title: 'Festival des Dattes',
-    date: '15 Déc 2025',
-    location: 'Laâyoune',
-    category: 'Festival',
-    priceFrom: 150,
-    image: 'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=800'
-  },
-  {
-    id: '2',
-    title: 'Concert de Musique Hassanie',
-    date: '20 Déc 2025',
-    location: 'Sakia El Hamra',
-    category: 'Concert',
-    priceFrom: 200,
-    image: 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800'
-  },
-  {
-    id: '3',
-    title: 'Exposition d\'Art Saharien',
-    date: '25 Déc 2025',
-    location: 'Laâyoune',
-    category: 'Exposition',
-    priceFrom: 100,
-    image: 'https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?w=800'
-  },
-  {
-    id: '4',
-    title: 'Marathon du Désert',
-    date: '30 Déc 2025',
-    location: 'Sahara',
-    category: 'Sport',
-    priceFrom: 300,
-    image: 'https://images.unsplash.com/photo-1452626038306-9aae5e071dd3?w=800'
-  },
-  {
-    id: '5',
-    title: 'Soirée Gastronomique',
-    date: '5 Jan 2026',
-    location: 'Laâyoune',
-    category: 'Gastronomie',
-    priceFrom: 250,
-    image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800'
-  },
-  {
-    id: '6',
-    title: 'Spectacle de Danse Traditionnelle',
-    date: '10 Jan 2026',
-    location: 'Sakia El Hamra',
-    category: 'Spectacle',
-    priceFrom: 180,
-    image: 'https://images.unsplash.com/photo-1518834107812-67b0b7c58434?w=800'
-  }
-];
-
 interface EventsHomePageProps {
   onEventClick: (eventId: string) => void;
 }
 
 export function EventsHomePage({ onEventClick }: EventsHomePageProps) {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchEvents = async () => {
+      try {
+        const response = await api.get('/events');
+        // Map backend events to frontend interface
+        const formattedEvents = response.data.data.map((ev: any) => ({
+          id: ev._id,
+          title: ev.title,
+          date: new Date(ev.date_time).toLocaleDateString(),
+          location: ev.location?.address || 'Sahara',
+          category: ev.category,
+          priceFrom: ev.price,
+          image: ev.images && ev.images.length > 0 ? ev.images[0] : 'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=800'
+        }));
+        setEvents(formattedEvents);
+      } catch (error) {
+        console.error('Failed to fetch events:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchEvents();
+  }, []);
 
   return (
-    <div className="p-4 space-y-4">
-      {/* Search Bar */}
-      <div className="bg-white rounded-lg shadow-md p-4 border border-[#D8DCE3]">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#666666] w-5 h-5" />
-          <Input
-            type="text"
-            placeholder="Rechercher un événement, artiste..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 border-[#D8DCE3] focus:border-[#BB8FCE]"
-          />
-        </div>
-        <Button
-          onClick={() => setShowFilters(!showFilters)}
-          className="w-full mt-3 bg-[#BB8FCE] hover:bg-[#7D3C98] text-white"
+    <div className="w-full pb-12 bg-background">
+      {/* Hero Section */}
+      <section className="relative w-full h-[500px] overflow-hidden">
+        {/* Background Image */}
+        <div 
+          className="absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1452626038306-9aae5e071dd3?w=1600')" }}
         >
-          <Filter className="w-4 h-4 mr-2" />
-          Filtres Avancés
-        </Button>
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"></div>
+        </div>
 
-        {showFilters && (
-          <div className="mt-4 p-4 bg-[#F4F6F8] rounded-lg space-y-3">
-            <div>
-              <label className="text-sm text-[#666666] mb-1 block">Catégorie</label>
-              <select className="w-full p-2 border border-[#D8DCE3] rounded-md focus:border-[#BB8FCE] focus:outline-none">
-                <option>Toutes les catégories</option>
-                <option>Festival</option>
-                <option>Concert</option>
-                <option>Exposition</option>
-                <option>Sport</option>
-                <option>Gastronomie</option>
-              </select>
+        {/* Hero Content */}
+        <div className="relative z-10 max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex flex-col justify-center items-center text-center animate-in-slide">
+          <h1 className="text-4xl md:text-6xl font-bold text-white mb-6 drop-shadow-lg">
+            {t('home.title', 'Sahara Event')}
+          </h1>
+          <p className="text-lg md:text-xl text-white/90 mb-10 max-w-2xl drop-shadow">
+            {t('home.subtitle', 'Découvrez les meilleurs événements à Laâyoune - Sakia El Hamra')}
+          </p>
+
+          {/* Search Bar - Glassmorphism */}
+          <div className="w-full max-w-3xl glass-dark rounded-2xl p-2 md:p-4 flex flex-col md:flex-row gap-3 shadow-2xl">
+            <div className="relative flex-grow">
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-white/70 w-5 h-5" />
+              <Input
+                type="text"
+                placeholder={t('home.searchPlaceholder', 'Rechercher un événement, artiste...')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-12 h-14 bg-white/10 border-white/20 text-white placeholder:text-white/70 focus:bg-white/20 focus:border-white/30 text-lg rounded-xl"
+              />
             </div>
-            <div>
-              <label className="text-sm text-[#666666] mb-1 block">Lieu</label>
-              <select className="w-full p-2 border border-[#D8DCE3] rounded-md focus:border-[#BB8FCE] focus:outline-none">
-                <option>Tous les lieux</option>
-                <option>Laâyoune</option>
-                <option>Sakia El Hamra</option>
-                <option>Sahara</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-sm text-[#666666] mb-1 block">Prix</label>
-              <select className="w-full p-2 border border-[#D8DCE3] rounded-md focus:border-[#BB8FCE] focus:outline-none">
-                <option>Tous les prix</option>
-                <option>0 - 150 DH</option>
-                <option>150 - 300 DH</option>
-                <option>300+ DH</option>
-              </select>
-            </div>
+            <Button
+              onClick={() => setShowFilters(!showFilters)}
+              variant="outline"
+              className="h-14 px-6 bg-white/5 border-white/20 text-white hover:bg-white/20 hover:text-white rounded-xl"
+            >
+              <Filter className="w-5 h-5 mr-2" />
+              {t('home.filters', 'Filtres')}
+            </Button>
+            <Button className="h-14 px-8 text-lg rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-[0_0_20px_rgba(242,107,31,0.4)] transition-all">
+              {t('home.search', 'Rechercher')}
+            </Button>
           </div>
-        )}
-      </div>
 
-      {/* Events Grid */}
-      <div className="space-y-4">
-        <h2 className="text-[#333333]">Événements à venir</h2>
-        <div className="grid grid-cols-1 gap-4">
-          {mockEvents.map((event) => (
+          {/* Expandable Filters */}
+          {showFilters && (
+            <div className="w-full max-w-3xl mt-4 glass-dark rounded-2xl p-6 text-left animate-in-fade grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="text-sm font-medium text-white/80 mb-2 block">{t('home.category', 'Catégorie')}</label>
+                <select className="w-full h-12 px-3 bg-white/10 border border-white/20 rounded-lg text-white outline-none focus:ring-2 focus:ring-primary/50">
+                  <option className="text-black">{t('home.allCategories', 'Toutes les catégories')}</option>
+                  <option className="text-black">Festival</option>
+                  <option className="text-black">Concert</option>
+                  <option className="text-black">Exposition</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-white/80 mb-2 block">{t('home.location', 'Lieu')}</label>
+                <select className="w-full h-12 px-3 bg-white/10 border border-white/20 rounded-lg text-white outline-none focus:ring-2 focus:ring-primary/50">
+                  <option className="text-black">{t('home.allLocations', 'Tous les lieux')}</option>
+                  <option className="text-black">Laâyoune</option>
+                  <option className="text-black">Sakia El Hamra</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-white/80 mb-2 block">{t('home.price', 'Prix')}</label>
+                <select className="w-full h-12 px-3 bg-white/10 border border-white/20 rounded-lg text-white outline-none focus:ring-2 focus:ring-primary/50">
+                  <option className="text-black">{t('home.allPrices', 'Tous les prix')}</option>
+                  <option className="text-black">0 - 150 DH</option>
+                  <option className="text-black">150+ DH</option>
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Events Grid Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
+        <div className="flex justify-between items-end mb-8">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight text-foreground">{t('home.events', 'Événements à venir')}</h2>
+            <p className="text-muted-foreground mt-2">{t('home.explore', 'Explorez les expériences inoubliables au Sahara')}</p>
+          </div>
+          <Button variant="ghost" className="hidden sm:flex text-primary hover:text-primary/80">
+            {t('home.viewAll', 'Voir tout')} <ArrowRight className="ml-2 w-4 h-4" />
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 xl:gap-8">
+          {loading ? (
+             <div className="col-span-full text-center py-10 text-muted-foreground">Chargement des événements...</div>
+          ) : events.length === 0 ? (
+             <div className="col-span-full text-center py-10 text-muted-foreground">Aucun événement trouvé.</div>
+          ) : events.map((event, index) => (
             <Card
               key={event.id}
-              className="overflow-hidden border-[#D8DCE3] hover:shadow-lg transition-shadow cursor-pointer"
+              className="group overflow-hidden border border-border bg-card hover:shadow-2xl transition-all duration-300 cursor-pointer hover:-translate-y-1"
               onClick={() => onEventClick(event.id)}
+              style={{ animationDelay: `${index * 100}ms` }}
             >
-              <div className="relative h-40">
+              <div className="relative h-56 overflow-hidden">
                 <img
                   src={event.image}
                   alt={event.title}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
-                <Badge className="absolute top-2 right-2 bg-[#7D3C98] hover:bg-[#7D3C98]">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-60"></div>
+                <Badge className="absolute top-4 left-4 bg-primary text-primary-foreground border-none font-semibold px-3 py-1 shadow-lg">
                   {event.category}
                 </Badge>
+                <div className="absolute bottom-4 left-4 text-white">
+                  <h3 className="text-xl font-bold line-clamp-1 drop-shadow-md">{event.title}</h3>
+                </div>
               </div>
-              <CardContent className="p-4">
-                <h3 className="text-[#333333] mb-2">{event.title}</h3>
-                <div className="space-y-2 text-sm text-[#666666]">
-                  <div className="flex items-center">
-                    <Calendar className="w-4 h-4 mr-2 text-[#BB8FCE]" />
-                    {event.date}
+              
+              <CardContent className="p-5">
+                <div className="space-y-3">
+                  <div className="flex items-center text-muted-foreground">
+                    <Calendar className="w-4 h-4 mr-3 text-primary/80" />
+                    <span className="text-sm font-medium">{event.date}</span>
                   </div>
-                  <div className="flex items-center">
-                    <MapPin className="w-4 h-4 mr-2 text-[#BB8FCE]" />
-                    {event.location}
-                  </div>
-                  <div className="flex items-center">
-                    <DollarSign className="w-4 h-4 mr-2 text-[#BB8FCE]" />
-                    À partir de {event.priceFrom} DH
+                  <div className="flex items-center text-muted-foreground">
+                    <MapPin className="w-4 h-4 mr-3 text-primary/80" />
+                    <span className="text-sm font-medium">{event.location}</span>
                   </div>
                 </div>
-                <Button className="w-full mt-4 bg-[#7D3C98] hover:bg-[#BB8FCE] text-white">
-                  Voir les détails
-                </Button>
               </CardContent>
+
+              <CardFooter className="p-5 pt-0 flex justify-between items-center border-t border-border mt-2">
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-0.5">{t('home.from', 'À partir de')}</span>
+                  <div className="flex items-center font-bold text-lg text-foreground">
+                    <DollarSign className="w-4 h-4 mr-1 text-primary" />
+                    {event.priceFrom} <span className="text-sm ml-1 font-normal text-muted-foreground">DH</span>
+                  </div>
+                </div>
+                <Button className="rounded-full bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground transition-colors px-6">
+                  {t('home.tickets', 'Billets')}
+                </Button>
+              </CardFooter>
             </Card>
           ))}
         </div>
-      </div>
+        <Button variant="outline" className="w-full sm:hidden mt-8">
+          {t('home.viewAll', 'Voir tout')} <ArrowRight className="ml-2 w-4 h-4" />
+        </Button>
+      </section>
     </div>
   );
 }

@@ -11,7 +11,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(
+            \App\Contracts\EventRepositoryInterface::class,
+            \App\Repositories\EventRepository::class
+        );
+
+        $this->app->bind(
+            \App\Contracts\PaymentInterface::class,
+            \App\Services\PayPalService::class
+        );
+
+        $this->app->bind(
+            \App\Contracts\BookingRepositoryInterface::class,
+            \App\Repositories\BookingRepository::class
+        );
     }
 
     /**

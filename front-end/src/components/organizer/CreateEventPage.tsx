@@ -1,16 +1,33 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Upload, MapPin, Calendar, Clock, Users, Tag } from 'lucide-react';
+import React, { useState, useRef, useMemo } from 'react';
+import { ArrowLeft, Upload, MapPin, Calendar, Clock, Users, Tag, Loader2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { Card, CardContent } from '../ui/card';
+import api from '../../api/axios';
+import { toast } from 'sonner';
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+import icon from 'leaflet/dist/images/marker-icon.png';
+import iconShadow from 'leaflet/dist/images/marker-shadow.png';
+
+let DefaultIcon = L.icon({
+    iconUrl: icon,
+    shadowUrl: iconShadow,
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+});
+L.Marker.prototype.options.icon = DefaultIcon;
 
 interface CreateEventPageProps {
   onBack: () => void;
 }
 
 export function CreateEventPage({ onBack }: CreateEventPageProps) {
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -25,11 +42,36 @@ export function CreateEventPage({ onBack }: CreateEventPageProps) {
     cancelPolicy: '48',
     maxTicketsPerClient: '10'
   });
+  const [position, setPosition] = useState<[number, number]>([27.1536, -13.2033]); // Laayoune default
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle form submission
-    onBack();
+    setLoading(true);
+
+    try {
+      const payload = {
+        title: formData.title,
+        description: formData.description,
+        category: formData.category,
+        date_time: `${formData.date}T${formData.time}`,
+        price: parseFloat(formData.normalPrice) || 0,
+        available_tickets: parseInt(formData.normalCapacity, 10) || 100,
+        location: {
+          type: "Point",
+          coordinates: [position[1], position[0]], // [lng, lat]
+          address: formData.location
+        },
+        status: 'pending'
+      };
+
+      await api.post('/events', payload);
+      toast.success("Événement créé avec succès et en attente de modération");
+      onBack();
+    } catch (error) {
+      toast.error("Erreur lors de la création de l'événement");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleChange = (field: string, value: string) => {
@@ -157,13 +199,34 @@ export function CreateEventPage({ onBack }: CreateEventPageProps) {
               />
             </div>
 
-            <div className="h-48 bg-[#E8DAEF] rounded-lg flex items-center justify-center">
-              <div className="text-center text-[#666666]">
-                <MapPin className="w-12 h-12 mx-auto mb-2 text-[#BB8FCE]" />
-                <p>Carte interactive</p>
-                <p className="text-sm">Placez un marqueur sur la carte</p>
-              </div>
+            <div className="h-64 rounded-lg overflow-hidden border border-[#D8DCE3] relative z-0">
+              <MapContainer 
+                center={position} 
+                zoom={13} 
+                style={{ height: "100%", width: "100%", zIndex: 0 }}
+              >
+                <TileLayer
+                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                <Marker 
+                  position={position}
+                  draggable={true}
+                  eventHandlers={{
+                    dragend: (e) => {
+                      const marker = e.target;
+                      const newPos = marker.getLatLng();
+                      setPosition([newPos.lat, newPos.lng]);
+                    },
+                  }}
+                >
+                  <Popup>Faites glisser pour ajuster</Popup>
+                </Marker>
+              </MapContainer>
             </div>
+            <p className="text-sm text-[#666666] mt-2">
+              Faites glisser le marqueur sur la carte pour définir l'emplacement exact.
+            </p>
           </CardContent>
         </Card>
 
@@ -280,8 +343,10 @@ export function CreateEventPage({ onBack }: CreateEventPageProps) {
           </Button>
           <Button
             type="submit"
+            disabled={loading}
             className="bg-[#7D3C98] hover:bg-[#BB8FCE] text-white"
           >
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Publier l'événement
           </Button>
         </div>

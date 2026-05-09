@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use MongoDB\Laravel\Eloquent\Model;
 
 class Event extends Model
 {
@@ -10,17 +10,19 @@ class Event extends Model
         'title',
         'description',
         'date_time',
-        'location',
+        'location', // Will store GeoJSON { type: "Point", coordinates: [lng, lat], address: "..." }
         'price',
         'available_tickets',
         'organizer_id',
         'category',
-        'image_url',
+        'images',
+        'status', // draft, published, canceled
     ];
 
     protected $casts = [
         'date_time' => 'datetime',
         'price' => 'decimal:2',
+        'images' => 'array',
     ];
 
     public function organizer()
@@ -28,8 +30,8 @@ class Event extends Model
         return $this->belongsTo(User::class, 'organizer_id');
     }
 
-    public function tickets()
+    public function bookings()
     {
-        return $this->hasMany(Ticket::class);
+        return $this->hasMany(Booking::class);
     }
 }

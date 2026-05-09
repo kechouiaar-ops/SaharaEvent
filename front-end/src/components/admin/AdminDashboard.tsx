@@ -1,15 +1,35 @@
-import React from 'react';
-import { TrendingUp, Users, Calendar, DollarSign, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { TrendingUp, Users, Calendar, DollarSign, AlertCircle, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
+import api from '../../api/axios';
+import { toast } from 'sonner';
+
+interface AdminStats {
+  totalUsers: number;
+  totalOrganizers: number;
+  activeEvents: number;
+  totalRevenue: number;
+  pendingApprovals: number;
+}
 
 export function AdminDashboard() {
-  const stats = {
-    totalUsers: 1247,
-    totalOrganizers: 45,
-    activeEvents: 23,
-    totalRevenue: 245600,
-    pendingApprovals: 5
-  };
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const response = await api.get('/admin/stats');
+        setStats(response.data.data);
+      } catch (error) {
+        toast.error("Erreur lors du chargement des statistiques");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStats();
+  }, []);
 
   const recentActivity = [
     { type: 'event', message: 'Nouvel événement créé: "Festival des Dattes"', time: '5 min' },
@@ -17,6 +37,14 @@ export function AdminDashboard() {
     { type: 'payment', message: 'Paiement reçu: 600 DH', time: '25 min' },
     { type: 'alert', message: 'Événement signalé pour modération', time: '1 h' }
   ];
+
+  if (loading || !stats) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#7D3C98]" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 space-y-4">

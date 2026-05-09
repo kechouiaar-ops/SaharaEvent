@@ -2,88 +2,95 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Event;
+use App\Services\EventService;
+use App\Http\Requests\Event\StoreEventRequest;
+use App\Http\Requests\Event\UpdateEventRequest;
+use App\Http\Requests\Event\NearbyEventRequest;
+use App\DTOs\EventDTO;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\JsonResponse;
 
 class EventController extends Controller
 {
-    public function index()
+    protected EventService $eventService;
+
+    public function __construct(EventService $eventService)
     {
-        // Return all events, possibly paginated
-        return response()->json(Event::with('organizer:id,name')->latest()->paginate(15));
+        $this->eventService = $eventService;
     }
 
-    public function store(Request $request)
+    public function index(Request $request): JsonResponse
     {
-        // Only organizers and admins can create events
-        if (!in_array($request->user()->role, ['organizer', 'admin'])) {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
-
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'date_time' => 'required|date',
-            'location' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
-            'available_tickets' => 'required|integer|min:1',
-            'category' => 'nullable|string|max:255',
-            'image_url' => 'nullable|url',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+        $filters = $request->only(['status', 'category', 'organizer_id']);
+        $events = $this->eventService->getAllEvents($filters);
+        
+        return response()->json([
+            'success' => true,
+            'data' => $events
         ]);
-
-        if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('events', 'public');
-            $validated['image_url'] = url('storage/' . $path);
-        }
-
-        $event = $request->user()->events()->create($validated);
-
-        return response()->json($event, 201);
     }
 
-    public function show(Event $event)
+    public function show(string $id): JsonResponse
     {
-        return response()->json($event->load('organizer:id,name'));
-    }
-
-    public function update(Request $request, Event $event)
-    {
-        if ($request->user()->id !== $event->organizer_id && $request->user()->role !== 'admin') {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
-
-        $validated = $request->validate([
-            'title' => 'sometimes|string|max:255',
-            'description' => 'nullable|string',
-            'date_time' => 'sometimes|date',
-            'location' => 'sometimes|string|max:255',
-            'price' => 'sometimes|numeric|min:0',
-            'available_tickets' => 'sometimes|integer|min:0',
-            'category' => 'nullable|string|max:255',
-            'image_url' => 'nullable|url',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+        $event = $this->eventService->getEventById($id);
+        
+        return response()->json([
+            'success' => true,
+            'data' => $event
         ]);
-
-        if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('events', 'public');
-            $validated['image_url'] = url('storage/' . $path);
-        }
-
-        $event->update($validated);
-
-        return response()->json($event);
     }
 
-    public function destroy(Request $request, Event $event)
+    public function store(StoreEventRequest $request): JsonResponse
     {
-        if ($request->user()->id !== $event->organizer_id && $request->user()->role !== 'admin') {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
+        $eventDTO = EventDTO::fromArray($request->validated());
 
-        $event->delete();
+        // Pass DTO array instead of plain array to be clear, 
+        // though Service could also be updated to accept DTO
+        $event = $this->eventService->createEvent($eventDTO->toArray(), $request->user());
 
-        return response()->json(['message' => 'Event deleted successfully']);
+        return response()->json([
+            'success' => true,
+            'message' => 'Event created successfully',
+            'data' => $event
+        ], 201);
+    }
+
+    public function update(UpdateEventRequest $request, string $id): JsonResponse
+    {
+        $eventDTO = EventDTO::fromArray($request->validated());
+
+        $event = $this->eventService->updateEvent($id, $eventDTO->toArray(), $request->user());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event updated successfully',
+            'data' => $event
+        ]);
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $this->eventService->deleteEvent($id, $request->user());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Event deleted successfully'
+        ]);
+    }
+
+    public function nearby(NearbyEventRequest $request): JsonResponse
+    {
+        $radius = $request->validated('radius') ?? 50;
+        
+        $events = $this->eventService->eventRepository->findNearby(
+            $request->validated('lat'), 
+            $request->validated('lng'), 
+            $radius
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $events
+        ]);
     }
 }

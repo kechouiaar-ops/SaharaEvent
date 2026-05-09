@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { X, CreditCard, Check } from 'lucide-react';
+import { X, CreditCard, Check, Loader2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Card, CardContent } from '../ui/card';
+import api from '../../api/axios';
+import { toast } from 'sonner';
 
 interface BookingModalProps {
   event: any;
@@ -14,14 +16,37 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
   const [step, setStep] = useState(1);
   const [ticketType, setTicketType] = useState('Normal');
   const [quantity, setQuantity] = useState(1);
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'paypal'>('card');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'paypal'>('paypal');
+  const [isLoading, setIsLoading] = useState(false);
   const [bookingComplete, setBookingComplete] = useState(false);
 
-  const selectedTicket = event.tickets.find((t: any) => t.type === ticketType);
-  const totalPrice = selectedTicket ? selectedTicket.price * quantity : 0;
+  const selectedTicket = event.tickets ? event.tickets.find((t: any) => t.type === ticketType) : { price: event.price };
+  const totalPrice = selectedTicket ? selectedTicket.price * quantity : event.price * quantity;
 
-  const handleComplete = () => {
-    setBookingComplete(true);
+  const handleCheckout = async () => {
+    if (paymentMethod !== 'paypal') {
+      toast.error("Seul PayPal est supporté pour le moment.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const response = await api.post('/bookings/checkout', {
+        event_id: event.id,
+        quantity: quantity
+      });
+      
+      const { approval_url } = response.data.data;
+      if (approval_url) {
+        window.location.href = approval_url;
+      } else {
+        toast.error("Erreur de redirection vers PayPal.");
+        setIsLoading(false);
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Erreur lors de la création de la commande.");
+      setIsLoading(false);
+    }
   };
 
   if (bookingComplete) {
@@ -264,10 +289,15 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
                   Retour
                 </Button>
                 <Button
-                  onClick={handleComplete}
+                  onClick={handleCheckout}
+                  disabled={isLoading}
                   className="flex-1 bg-[#7D3C98] hover:bg-[#BB8FCE] text-white"
                 >
-                  Payer {totalPrice} DH
+                  {isLoading ? (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Traitement...</>
+                  ) : (
+                    `Payer ${totalPrice} DH`
+                  )}
                 </Button>
               </div>
             </div>

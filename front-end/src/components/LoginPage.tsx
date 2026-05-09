@@ -1,22 +1,24 @@
 import React, { useState } from 'react';
-import logoImage from '../asset/logo.png';
+import logoImage from '../assets/logo.png';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 
-interface LoginPageProps {
-  onLogin: (role: 'client' | 'organizer' | 'admin') => void;
-}
+import { useNavigate } from 'react-router-dom';
 
-export function LoginPage({ onLogin }: LoginPageProps) {
+export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const navigate = useNavigate();
 
   const handleSubmit = (role: 'client' | 'organizer' | 'admin') => (e: React.FormEvent) => {
     e.preventDefault();
-    onLogin(role);
+    // Simulate login for now, eventually call API
+    if (role === 'client') navigate('/client');
+    if (role === 'organizer') navigate('/organizer');
+    if (role === 'admin') navigate('/admin');
   };
 
   return (

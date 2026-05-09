@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Search, MoreVertical, Ban, CheckCircle, UserCog } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, MoreVertical, Ban, CheckCircle, UserCog, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
@@ -10,58 +10,39 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
+import api from '../../api/axios';
+import { toast } from 'sonner';
 
 interface User {
   id: string;
   name: string;
   email: string;
-  role: 'client' | 'organizer';
+  role: 'client' | 'organizer' | 'admin';
   status: 'active' | 'banned';
   events?: number;
   joinDate: string;
 }
 
-const mockUsers: User[] = [
-  {
-    id: '1',
-    name: 'Ahmed Sahraoui',
-    email: 'ahmed@email.com',
-    role: 'client',
-    status: 'active',
-    joinDate: 'Nov 2025'
-  },
-  {
-    id: '2',
-    name: 'Fatima Bennani',
-    email: 'fatima@email.com',
-    role: 'organizer',
-    status: 'active',
-    events: 5,
-    joinDate: 'Oct 2025'
-  },
-  {
-    id: '3',
-    name: 'Mohamed El Fassi',
-    email: 'mohamed@email.com',
-    role: 'organizer',
-    status: 'active',
-    events: 12,
-    joinDate: 'Sep 2025'
-  },
-  {
-    id: '4',
-    name: 'Sarah Alaoui',
-    email: 'sarah@email.com',
-    role: 'client',
-    status: 'banned',
-    joinDate: 'Nov 2025'
-  }
-];
-
 export function UserManagement() {
-  const [users, setUsers] = useState<User[]>(mockUsers);
+  const [users, setUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState<'all' | 'client' | 'organizer'>('all');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    try {
+      const response = await api.get('/admin/users');
+      setUsers(response.data.data);
+    } catch (error) {
+      toast.error("Erreur lors du chargement des utilisateurs");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredUsers = users.filter(user => {
     const matchesSearch = user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -70,12 +51,24 @@ export function UserManagement() {
     return matchesSearch && matchesRole;
   });
 
-  const handleBanUser = (userId: string) => {
-    setUsers(users.map(u => u.id === userId ? { ...u, status: 'banned' as const } : u));
+  const handleBanUser = async (userId: string) => {
+    try {
+      await api.put(`/admin/users/${userId}/status`, { status: 'banned' });
+      setUsers(users.map(u => u.id === userId ? { ...u, status: 'banned' as const } : u));
+      toast.success("Utilisateur banni avec succès");
+    } catch (error) {
+      toast.error("Erreur lors du bannissement de l'utilisateur");
+    }
   };
 
-  const handleUnbanUser = (userId: string) => {
-    setUsers(users.map(u => u.id === userId ? { ...u, status: 'active' as const } : u));
+  const handleUnbanUser = async (userId: string) => {
+    try {
+      await api.put(`/admin/users/${userId}/status`, { status: 'active' });
+      setUsers(users.map(u => u.id === userId ? { ...u, status: 'active' as const } : u));
+      toast.success("Utilisateur débanni avec succès");
+    } catch (error) {
+      toast.error("Erreur lors du débannissement de l'utilisateur");
+    }
   };
 
   const getRoleBadge = (role: string) => {
@@ -93,6 +86,14 @@ export function UserManagement() {
       <Badge className="bg-[#EC7063] hover:bg-[#EC7063]">Banni</Badge>
     );
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="w-8 h-8 animate-spin text-[#7D3C98]" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 space-y-4">
